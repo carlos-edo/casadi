@@ -171,6 +171,10 @@ jobs:
           auto-update-conda: true
       - run: pip install casadi-*.tar.gz numpy scipy pandas looseversion
         shell: bash -el {0}
+      # pyright is an optional dependency for the typing smoke test in
+      # test/python/pyright_stubs.py; the test self-skips if absent.
+      - run: pip install pyright
+        shell: bash -el {0}
       - run: cd test/python && python alltests.py
         shell: bash -el {0}
 

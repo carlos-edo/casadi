@@ -45,7 +45,7 @@ if has_nlpsol("ipopt"):
   nlpsolver = "ipopt"
   nlpsolver_options = {}
 
-class OptiStacktests(inherit_from):
+class OptiStacktests(inherit_from):  # pyright: ignore[reportGeneralTypeIssues]
 
 
     @requires_conic("qrqp")

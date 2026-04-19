@@ -82,6 +82,26 @@ set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-DPy_USING_UNICODE")
 set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-noproxydel")
 set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-fastunpack")
 set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-modernargs")
+
+# -stubs emits PEP-484 .pyi files alongside the .py shadow.  Only the
+# patched casadi fork of SWIG supports this; vanilla SWIG rejects the
+# flag.  Feature-detect so the build still works with stock SWIG
+# (without pyright-friendly type hints).
+execute_process(
+  COMMAND ${SWIG_EXECUTABLE} -python -help
+  OUTPUT_VARIABLE _swig_python_help
+  ERROR_VARIABLE  _swig_python_help_err
+  RESULT_VARIABLE _swig_help_rc
+)
+string(FIND "${_swig_python_help}${_swig_python_help_err}" "-stubs" _swig_has_stubs)
+if(NOT _swig_has_stubs EQUAL -1)
+  set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-stubs")
+  message(STATUS "SWIG supports -stubs; generating PEP-484 type stubs (.pyi)")
+else()
+  message(STATUS "SWIG lacks -stubs support; skipping .pyi stub generation. "
+                 "For typed Python bindings, build with the casadi-patched SWIG "
+                 "fork (see ~/programs/swig or equivalent).")
+endif()
 if(WITH_PYTHON_GIL_RELEASE)
   set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-threads")
   set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-DCASADI_WITH_PYTHON_GIL_RELEASE")
@@ -195,17 +215,42 @@ install(TARGETS _casadi
 )
 
 if (SWIG_IMPORT)
-# Install Python proxy classes
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra/casadi.py
+# Install Python proxy classes + the generated PEP-484 stub (alongside .py).
+install(FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra/casadi.py
   DESTINATION "${PYTHON_PREFIX}/casadi"
   COMPONENT install_python
+)
+install(FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra/casadi.pyi
+  DESTINATION "${PYTHON_PREFIX}/casadi"
+  COMPONENT install_python
+  OPTIONAL
 )
 else()
-# Install Python proxy classes
-install(FILES ${PROJECT_BINARY_DIR}/swig/python/casadi.py
+install(FILES
+  ${PROJECT_BINARY_DIR}/swig/python/casadi.py
   DESTINATION "${PYTHON_PREFIX}/casadi"
   COMPONENT install_python
 )
+install(FILES
+  ${PROJECT_BINARY_DIR}/swig/python/casadi.pyi
+  DESTINATION "${PYTHON_PREFIX}/casadi"
+  COMPONENT install_python
+  OPTIONAL
+)
+endif()
+
+# Ship __init__.pyi forwarder + py.typed marker -- only when stub
+# generation is active (otherwise we'd claim to be typed without
+# shipping the generated casadi.pyi).
+if(NOT _swig_has_stubs EQUAL -1)
+  install(FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/stubs/__init__.pyi
+    ${CMAKE_CURRENT_SOURCE_DIR}/stubs/py.typed
+    DESTINATION "${PYTHON_PREFIX}/casadi"
+    COMPONENT install_python
+  )
 endif()
 
 if("${PYTHON_VERSION_MAJOR}" STREQUAL "3")

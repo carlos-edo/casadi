@@ -147,8 +147,8 @@ class Threadstests(casadiTestCase):
             
             T = np.ones((1,1))
             X = np.random.random((2, N + 1))
-            buffer.set_arg(0, memoryview(T))
-            buffer.set_res(0, memoryview(X))
+            buffer.set_arg(0, memoryview(T))  # pyright: ignore[reportArgumentType]
+            buffer.set_res(0, memoryview(X))  # pyright: ignore[reportArgumentType]
             
             trigger()
 
@@ -322,8 +322,8 @@ class Threadstests(casadiTestCase):
         
         T = np.ones((1,1))
         X = np.random.random((2, N + 1))
-        buffer.set_arg(0, memoryview(T))
-        buffer.set_res(0, memoryview(X))
+        buffer.set_arg(0, memoryview(T))  # pyright: ignore[reportArgumentType]
+        buffer.set_res(0, memoryview(X))  # pyright: ignore[reportArgumentType]
         
         trigger()
         
@@ -379,7 +379,7 @@ class Threadstests(casadiTestCase):
             ca.det(A)
             
         # Circular dependency
-        foo = {"a": A}
+        foo = {"a": A}  # type: dict
         bar = {"bar":foo}
         foo["baz"] = bar
 
