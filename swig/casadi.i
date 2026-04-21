@@ -2444,17 +2444,26 @@ class _SupportsMX(Protocol):
 %}
 
 /* Matrix input aliases.  SX/MX both extend DM; they don't extend each
- * other -- to_ptr<SX>(MX) and to_ptr<MX>(SX) fail at runtime. */
-%stub_alias_in(DM, bool | int | float | DM | Sparsity | _SupportsDM | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_])
+ * other -- to_ptr<SX>(MX) and to_ptr<MX>(SX) fail at runtime.
+ *
+ * NDArray dtype is intentionally `Any`: numpy stubs evolve rapidly
+ * (dtype changes between 1.x / 2.x / 2.3+ using `_AnyShape` vs
+ * `tuple[int,...]`; literals like `np.linspace(...)` resolve to
+ * different concrete dtypes across versions).  Since casadi's C++
+ * runtime accepts any numeric ndarray, false-precision dtype narrowing
+ * just caused overload-resolution failures that differed between
+ * Python/numpy-version combinations.  `NDArray[Any]` is
+ * version-agnostic. */
+%stub_alias_in(DM, bool | int | float | DM | Sparsity | _SupportsDM | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[Any])
 %stub_alias_in(SX, SX | _SupportsSX | _DM)
 %stub_alias_in(MX, MX | _SupportsMX | _DM)
-%stub_alias_in(IM, IM | int | Sequence[int] | Sequence[Sequence[int]] | NDArray[np.int_] | NDArray[np.bool_])
+%stub_alias_in(IM, IM | int | Sequence[int] | Sequence[Sequence[int]] | NDArray[Any])
 %stub_alias_in(SXElem, SXElem | float)
 
 /* Bracketed doc tokens -- not valid SWIG identifiers. */
-%stub_alias_in_key([float], Sequence[bool | int | float] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_])
-%stub_alias_in_key([int],   Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_])
-%stub_alias_in_key([bool],  Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_])
+%stub_alias_in_key([float], Sequence[bool | int | float] | NDArray[Any])
+%stub_alias_in_key([int],   Sequence[bool | int] | NDArray[Any])
+%stub_alias_in_key([bool],  Sequence[bool | int] | NDArray[Any])
 
 %stub_alias_in(Slice, Slice | int | slice)
 
@@ -2464,12 +2473,12 @@ class _SupportsMX(Protocol):
 
 /* __getitem__/__setitem__ axis index.  MX additionally accepts MX
  * indices, added via a narrower %extend overload on MX itself. */
-%stub_alias_in(MIndex, int | slice | Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_] | Sparsity | DM)
+%stub_alias_in(MIndex, int | slice | Sequence[bool | int] | NDArray[Any] | Sparsity | DM)
 
 /* CasadiMatrix operator overloads.  Returns Self so DM/SX/MX keep
  * their own type; accepts scalars and any matrix (runtime promotes). */
 %define %stub_CasadiMatrix_binop(NAME)
-%stub_method(NAME, Self, other: bool | int | float | DM | SX | MX | Self | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_])
+%stub_method(NAME, Self, other: bool | int | float | DM | SX | MX | Self | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[Any])
 %enddef
 
 %define %stub_CasadiMatrix_unop(NAME)
@@ -2495,8 +2504,8 @@ class _SupportsMX(Protocol):
 %casadi_template(LDICT(LL "Sparsity" LR), "Mapping[str, Sequence[Sparsity]]", "dict[str, list[Sparsity]]", PREC_SPARSITY, std::map<std::string, std::vector<casadi::Sparsity > >)
 %casadi_template(LPAIR(LDICT("Sparsity"),"[" L_STR "]"), "tuple[Mapping[str, Sparsity], Sequence[str]]", "tuple[dict[str, Sparsity], list[str]]", PREC_SPARSITY, std::pair<std::map<std::string, casadi::Sparsity >, std::vector<std::string> >)
 %casadi_typemaps(L_BOOL, "bool", "bool", SWIG_TYPECHECK_BOOL, bool)
-%casadi_template("[" L_BOOL "]", "Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_]", "list[bool]", SWIG_TYPECHECK_BOOL, std::vector<bool>)
-%casadi_template("[[" L_BOOL "]]", "Sequence[Sequence[bool | int]] | Sequence[NDArray[np.int_] | NDArray[np.bool_]]", "list[list[bool]]", SWIG_TYPECHECK_BOOL, std::vector<std::vector<bool> >)
+%casadi_template("[" L_BOOL "]", "Sequence[bool | int] | NDArray[Any]", "list[bool]", SWIG_TYPECHECK_BOOL, std::vector<bool>)
+%casadi_template("[[" L_BOOL "]]", "Sequence[Sequence[bool | int]] | Sequence[NDArray[Any]]", "list[list[bool]]", SWIG_TYPECHECK_BOOL, std::vector<std::vector<bool> >)
 %casadi_typemaps( L_INT , "int", "int", SWIG_TYPECHECK_INTEGER, casadi_int)
 
 #ifdef MATLABSTYLE
@@ -2506,11 +2515,11 @@ class _SupportsMX(Protocol):
 #endif
 %casadi_template(LABEL, "tuple[int, int]", "tuple[int, int]", SWIG_TYPECHECK_INTEGER, std::pair<casadi_int,casadi_int>)
 #undef LABEL
-%casadi_template("[" L_INT "]", "Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_]", "list[int]", PREC_IVector, std::vector<casadi_int>)
-%casadi_template(LL "[" L_INT "]" LR, "Sequence[Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_]]", "list[list[int]]", PREC_IVectorVector, std::vector<std::vector<casadi_int> >)
+%casadi_template("[" L_INT "]", "Sequence[bool | int] | NDArray[Any]", "list[int]", PREC_IVector, std::vector<casadi_int>)
+%casadi_template(LL "[" L_INT "]" LR, "Sequence[Sequence[bool | int] | NDArray[Any]]", "list[list[int]]", PREC_IVectorVector, std::vector<std::vector<casadi_int> >)
 %casadi_typemaps(L_DOUBLE, "float", "float", SWIG_TYPECHECK_DOUBLE, double)
-%casadi_template("[" L_DOUBLE "]", "Sequence[bool | int | float] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_]", "list[float]", SWIG_TYPECHECK_DOUBLE, std::vector<double>)
-%casadi_template(LL "[" L_DOUBLE "]" LR, "Sequence[Sequence[bool | int | float] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_]]", "list[list[float]]", SWIG_TYPECHECK_DOUBLE, std::vector<std::vector<double> >)
+%casadi_template("[" L_DOUBLE "]", "Sequence[bool | int | float] | NDArray[Any]", "list[float]", SWIG_TYPECHECK_DOUBLE, std::vector<double>)
+%casadi_template(LL "[" L_DOUBLE "]" LR, "Sequence[Sequence[bool | int | float] | NDArray[Any]]", "list[list[float]]", SWIG_TYPECHECK_DOUBLE, std::vector<std::vector<double> >)
 %casadi_typemaps("SXElem", "SXElem", "SXElem", PREC_SX, casadi::SXElem)
 %casadi_template(LL "SXElem" LR, "Sequence[SXElem]", "list[SXElem]", PREC_SXVector, std::vector<casadi::SXElem>)
 %casadi_typemaps("SX", "SX", "SX", PREC_SX, casadi::Matrix<casadi::SXElem>)
@@ -2928,7 +2937,7 @@ class NZproxy:
  * (see the MX %extend block below), registered there via a widening
  * overload so Self stays narrow. */
 %stub_overload_method(__getitem__, Self, s: _MIndex | tuple[_MIndex, _MIndex])
-%stub_overload_method(__setitem__, None, s: _MIndex | tuple[_MIndex, _MIndex], val: bool | int | float | DM | SX | MX | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_] | NDArray[Any])
+%stub_overload_method(__setitem__, None, s: _MIndex | tuple[_MIndex, _MIndex], val: bool | int | float | DM | SX | MX | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[Any])
 %stub_method0(__iter__, %arg(Iterator[Self]))
 %enddef
 
@@ -4403,7 +4412,7 @@ namespace casadi {
    * indices (runtime: MX_get / MX_set).  Additional overloads on top
    * of the DM-compatible ones from %matrix_helpers. */
   %stub_overload_method(__getitem__, MX, s: MX | tuple[_MIndex | MX, _MIndex | MX])
-  %stub_overload_method(__setitem__, None, s: MX | tuple[_MIndex | MX, _MIndex | MX], val: bool | int | float | DM | SX | MX | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[np.float64] | NDArray[np.int_] | NDArray[np.bool_] | NDArray[Any])
+  %stub_overload_method(__setitem__, None, s: MX | tuple[_MIndex | MX, _MIndex | MX], val: bool | int | float | DM | SX | MX | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[Any])
   #endif //SWIGPYTHON
 };
 

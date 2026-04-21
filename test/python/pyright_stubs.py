@@ -114,8 +114,10 @@ class TypingTests(casadiTestCase):
       # Point pyright at the installed casadi package so it uses our stubs.
       env = os.environ.copy()
       env.setdefault("PYTHONPATH", os.path.dirname(_casadi_package_dir()))
+      # Let pyright use the running interpreter's version (so the same
+      # test suite exercises Py3.9/3.10/.../3.13 stubs end-to-end).
       result = subprocess.run(
-          ["pyright", "--pythonversion", "3.11", src],
+          ["pyright", src],
           capture_output=True, text=True, env=env,
       )
       self.assertEqual(
@@ -135,7 +137,7 @@ class TypingTests(casadiTestCase):
     # "import mx", etc.) resolve; otherwise pyright reports ~700 spurious
     # reportMissingImports/reportUndefinedVariable diagnostics.
     result = subprocess.run(
-        ["pyright", "--pythonversion", "3.11", "--outputjson", "."],
+        ["pyright", "--outputjson", "."],
         capture_output=True, text=True, env=env, cwd=test_dir,
     )
     try:

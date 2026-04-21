@@ -1127,6 +1127,16 @@ jobs:
           pip install numpy scipy pandas looseversion pyright
         shell: pwsh
         if: contains(matrix.image, 'windows')
+      # pyright is Python 3.7+ (and Node-backed) — skip on 2.7 / 3.6.
+      # The pyright-using TestCase self-skips when the binary is absent
+      # (pyright_stubs.py::_have_pyright) and on Python < 3.7 (via
+      # @unittest.skipUnless), so this is a graceful skip, not a hard miss.
+      - run: pip install pyright
+        shell: bash -el {0}
+        if: "!contains(matrix.image, 'windows') && matrix.py2 != '27' && matrix.py2 != '36'"
+      - run: pip install pyright
+        shell: pwsh
+        if: "contains(matrix.image, 'windows') && matrix.py2 != '27' && matrix.py2 != '36'"
       - env:
           PYTHONPATH: ${{ github.workspace }}/casadi
         run: |
