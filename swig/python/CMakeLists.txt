@@ -86,7 +86,8 @@ set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-modernargs")
 # -stubs emits PEP-484 .pyi files alongside the .py shadow.  Only the
 # patched casadi fork of SWIG supports this; vanilla SWIG rejects the
 # flag.  Feature-detect so the build still works with stock SWIG
-# (without pyright-friendly type hints).
+# (without pyright-friendly type hints).  PEP-484 stub syntax is
+# inherently Python 3 — never emit .pyi on a Python 2 build.
 execute_process(
   COMMAND ${SWIG_EXECUTABLE} -python -help
   OUTPUT_VARIABLE _swig_python_help
@@ -94,9 +95,13 @@ execute_process(
   RESULT_VARIABLE _swig_help_rc
 )
 string(FIND "${_swig_python_help}${_swig_python_help_err}" "-stubs" _swig_has_stubs)
-if(NOT _swig_has_stubs EQUAL -1)
+set(_emit_stubs OFF)
+if(NOT _swig_has_stubs EQUAL -1 AND "${PYTHON_VERSION_MAJOR}" STREQUAL "3")
+  set(_emit_stubs ON)
   set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-stubs")
-  message(STATUS "SWIG supports -stubs; generating PEP-484 type stubs (.pyi)")
+  message(STATUS "SWIG supports -stubs and Python 3 target; generating PEP-484 type stubs (.pyi)")
+elseif(NOT "${PYTHON_VERSION_MAJOR}" STREQUAL "3")
+  message(STATUS "Python 2 target; skipping .pyi stub generation (PEP-484 syntax is Python 3 only)")
 else()
   message(STATUS "SWIG lacks -stubs support; skipping .pyi stub generation. "
                  "For typed Python bindings, build with the casadi-patched SWIG "
@@ -130,6 +135,20 @@ if(SWIG_EXPORT)
   configure_file(setup.py.in "${PROJECT_SOURCE_DIR}/setup.py" @ONLY)
   file(COPY requirements.txt DESTINATION ${PROJECT_SOURCE_DIR})
   file(COPY MANIFEST.in DESTINATION ${PROJECT_SOURCE_DIR})
+
+  # target*/extra/ is the self-contained Python package surface that a
+  # downstream SWIG_IMPORT build consumes.  SWIG writes casadi.py (and
+  # casadi.pyi under -stubs) here; we need to also drop in __init__.py
+  # and, for Python 3, the stub forwarder + py.typed marker so that
+  # the SWIG_IMPORT install step has everything it needs without
+  # having to reach back into the source tree.
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
+       DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra)
+  if(_emit_stubs)
+    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/stubs/__init__.pyi
+              ${CMAKE_CURRENT_SOURCE_DIR}/stubs/py.typed
+         DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra)
+  endif()
 endif()
 
 if(SWIG_IMPORT)
@@ -243,8 +262,8 @@ endif()
 
 # Ship __init__.pyi forwarder + py.typed marker -- only when stub
 # generation is active (otherwise we'd claim to be typed without
-# shipping the generated casadi.pyi).
-if(NOT _swig_has_stubs EQUAL -1)
+# shipping the generated casadi.pyi).  Python 2 never gets stubs.
+if(_emit_stubs)
   install(FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/stubs/__init__.pyi
     ${CMAKE_CURRENT_SOURCE_DIR}/stubs/py.typed
