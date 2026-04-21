@@ -67,17 +67,6 @@
 %define %stub_alias_out_key(KEY, TYPES...) %enddef
 #endif
 
-#ifdef SWIG_STUBS_ENABLED
-%stubcode %{
-SOLVER_RET_SUCCESS: int
-SOLVER_RET_UNKNOWN: int
-SOLVER_RET_LIMITED: int
-SOLVER_RET_NAN: int
-SOLVER_RET_INFEASIBLE: int
-SOLVER_RET_EXCEPTION: int
-%}
-#endif
-
   /// Data structure in the target language holding data
 #ifdef SWIGPYTHON
 #define GUESTOBJECT PyObject
@@ -2477,9 +2466,6 @@ class _SupportsMX(Protocol):
  * indices, added via a narrower %extend overload on MX itself. */
 %stub_alias_in(MIndex, int | slice | Sequence[bool | int] | NDArray[np.int_] | NDArray[np.bool_] | Sparsity | DM)
 
-%stub_const(inf, float)
-%stub_const(pi,  float)
-
 /* CasadiMatrix operator overloads.  Returns Self so DM/SX/MX keep
  * their own type; accepts scalars and any matrix (runtime promotes). */
 %define %stub_CasadiMatrix_binop(NAME)
@@ -2647,6 +2633,13 @@ arctanh = lambda x: _casadi.atanh(x)
 arcsinh = lambda x: _casadi.asinh(x)
 arccosh = lambda x: _casadi.acosh(x)
 %}
+
+/* `inf` and `pi` exist at runtime (casadi/core const doubles) but are
+ * deliberately NOT declared in the stub.  numpy declares both as
+ * `Final[float]`; a parallel casadi declaration triggers "declared as
+ * Final and cannot be reassigned" on any user file that does both
+ * `from casadi import *` and `from numpy import *`.  Users who need
+ * these names in a typed context should import them from numpy. */
 
 /* Stubs for the numpy-flavoured aliases above.  Each dispatches to
  * the corresponding casadi.<atan/asin/...> overload; overloads mirror
