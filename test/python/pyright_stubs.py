@@ -21,6 +21,8 @@
 #     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #
 #
+from __future__ import print_function  # `print(..., file=...)` below requires this under Py2
+
 import json
 import os
 import shutil
@@ -32,6 +34,13 @@ import unittest
 
 import casadi
 from helpers import *
+
+# pyright is a Node tool that ships Py3-only analysis.  It does not run
+# under Python 2, and several stdlib APIs this file uses
+# (`shutil.which`, `tempfile.TemporaryDirectory`,
+# `subprocess.run(capture_output=...)`) are Py3-only.  Gate the whole
+# TestCase on Python 3.7+ so Py2 test runs import cleanly and skip.
+_PY37 = sys.version_info >= (3, 7)
 
 
 # Error budget for the full-suite pyright run (test_pyright_suite).
@@ -80,6 +89,7 @@ SMOKE_SRC = textwrap.dedent(
 )
 
 
+@unittest.skipUnless(_PY37, "pyright_stubs requires Python 3.7+ (pyright itself does not support Python 2)")
 class TypingTests(casadiTestCase):
 
   def test_stubs_installed(self):
@@ -151,7 +161,7 @@ class TypingTests(casadiTestCase):
       )
     if errors < PYRIGHT_ERROR_BUDGET:
       print(
-          "pyright error count improved: %d < budget %d — "
+          "pyright error count improved: %d < budget %d -- "
           "consider lowering PYRIGHT_ERROR_BUDGET in %s"
           % (errors, PYRIGHT_ERROR_BUDGET, os.path.basename(__file__)),
           file=sys.stderr,

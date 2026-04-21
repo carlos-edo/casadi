@@ -23,7 +23,7 @@
 #
 #
 # pyright: reportCallIssue=false, reportArgumentType=false, reportAttributeAccessIssue=false
-# complexity.py is a standalone benchmarking harness — not in alltests.py —
+# complexity.py is a standalone benchmarking harness -- not in alltests.py --
 # and several invocations here (e.g. DM(N,1,0) 3-arg form) are broken at runtime
 # too.  We suppress those checks rather than keep rewriting the file.
 from casadi import *

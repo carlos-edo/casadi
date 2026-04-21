@@ -87,25 +87,31 @@ set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-modernargs")
 # patched casadi fork of SWIG supports this; vanilla SWIG rejects the
 # flag.  Feature-detect so the build still works with stock SWIG
 # (without pyright-friendly type hints).  PEP-484 stub syntax is
-# inherently Python 3 — never emit .pyi on a Python 2 build.
-execute_process(
-  COMMAND ${SWIG_EXECUTABLE} -python -help
-  OUTPUT_VARIABLE _swig_python_help
-  ERROR_VARIABLE  _swig_python_help_err
-  RESULT_VARIABLE _swig_help_rc
-)
-string(FIND "${_swig_python_help}${_swig_python_help_err}" "-stubs" _swig_has_stubs)
+# inherently Python 3 — never emit .pyi on a Python 2 build.  Under
+# SWIG_IMPORT (sdist consumer) SWIG may be absent entirely; skip the
+# feature-detect and let the sdist carry the pre-generated .pyi.
 set(_emit_stubs OFF)
-if(NOT _swig_has_stubs EQUAL -1 AND "${PYTHON_VERSION_MAJOR}" STREQUAL "3")
-  set(_emit_stubs ON)
-  set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-stubs")
-  message(STATUS "SWIG supports -stubs and Python 3 target; generating PEP-484 type stubs (.pyi)")
+if(SWIG_IMPORT)
+  message(STATUS "SWIG_IMPORT: consuming pre-generated SWIG output; no local stub generation")
 elseif(NOT "${PYTHON_VERSION_MAJOR}" STREQUAL "3")
   message(STATUS "Python 2 target; skipping .pyi stub generation (PEP-484 syntax is Python 3 only)")
 else()
-  message(STATUS "SWIG lacks -stubs support; skipping .pyi stub generation. "
-                 "For typed Python bindings, build with the casadi-patched SWIG "
-                 "fork (see ~/programs/swig or equivalent).")
+  execute_process(
+    COMMAND ${SWIG_EXECUTABLE} -python -help
+    OUTPUT_VARIABLE _swig_python_help
+    ERROR_VARIABLE  _swig_python_help_err
+    RESULT_VARIABLE _swig_help_rc
+  )
+  string(FIND "${_swig_python_help}${_swig_python_help_err}" "-stubs" _swig_has_stubs)
+  if(NOT _swig_has_stubs EQUAL -1)
+    set(_emit_stubs ON)
+    set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-stubs")
+    message(STATUS "SWIG supports -stubs and Python 3 target; generating PEP-484 type stubs (.pyi)")
+  else()
+    message(STATUS "SWIG lacks -stubs support; skipping .pyi stub generation. "
+                   "For typed Python bindings, build with the casadi-patched SWIG "
+                   "fork (see ~/programs/swig or equivalent).")
+  endif()
 endif()
 
 # Emit the tiny stub-forwarder artifacts in the build dir at configure
@@ -268,10 +274,26 @@ install(FILES
 )
 endif()
 
-# Ship __init__.pyi forwarder + py.typed marker -- only when stub
-# generation is active (otherwise we'd claim to be typed without
-# shipping the generated casadi.pyi).  Python 2 never gets stubs.
-if(_emit_stubs)
+# Ship __init__.pyi forwarder + py.typed marker whenever the main
+# stub (casadi.pyi) will be installed.  Two cases:
+#   - SWIG_IMPORT (pip install from sdist): the sdist producer already
+#     made the call — if target*/extra/casadi.pyi exists there, we ship
+#     the trio.  The local SWIG may be absent or vanilla; don't gate
+#     on `_emit_stubs`.
+#   - Normal / SWIG_EXPORT build: use `_emit_stubs`, which tracks
+#     whether we just generated casadi.pyi ourselves.
+# Python 2 never gets stubs either way (PEP-484 is Py3 syntax).
+set(_ship_stub_trio OFF)
+if("${PYTHON_VERSION_MAJOR}" STREQUAL "3")
+  if(SWIG_IMPORT)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra/casadi.pyi")
+      set(_ship_stub_trio ON)
+    endif()
+  elseif(_emit_stubs)
+    set(_ship_stub_trio ON)
+  endif()
+endif()
+if(_ship_stub_trio)
   install(FILES
     ${_stubs_gen_dir}/__init__.pyi
     ${_stubs_gen_dir}/py.typed

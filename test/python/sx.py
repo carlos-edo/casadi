@@ -29,6 +29,7 @@ import unittest
 from types import *
 from helpers import *
 from casadi import *
+from numpy import inf, pi
 
 scipy_available = True
 try:

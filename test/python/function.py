@@ -22,6 +22,7 @@
 #
 #
 from casadi import *
+from numpy import inf, pi
 import casadi as c
 import numpy
 import unittest
@@ -1445,7 +1446,7 @@ class Functiontests(casadiTestCase):
         def get_n_out(self): return 1
 
         def get_sparsity_in(i):  # pyright: ignore[reportIncompatibleMethodOverride,reportSelfClsParameterName]
-          # Deliberately missing `self` and returning int — this test
+          # Deliberately missing `self` and returning int -- this test
           # asserts Callback reports the error at construction time.
           return 4
 

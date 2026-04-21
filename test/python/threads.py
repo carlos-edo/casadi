@@ -105,7 +105,7 @@ class Threadstests(casadiTestCase):
             opti.subject_to(X[:, k + 1] == x_next)  # close the gaps
 
         # ---- path constraints -----------
-        limit = lambda pos: 1 - ca.sin(2 * ca.pi * pos) / 2
+        limit = lambda pos: 1 - ca.sin(2 * numpy.pi * pos) / 2
         opti.subject_to(speed <= limit(pos))  # track speed limit
         opti.subject_to(opti.bounded(0, U, 1))  # control is limited
 
@@ -249,7 +249,7 @@ class Threadstests(casadiTestCase):
         opti.subject_to(X[:, k + 1] == x_next)  # close the gaps
 
     # ---- path constraints -----------
-    limit = lambda pos: 1 - ca.sin(2 * ca.pi * pos) / 2
+    limit = lambda pos: 1 - ca.sin(2 * numpy.pi * pos) / 2
     opti.subject_to(speed <= limit(pos))  # track speed limit
     opti.subject_to(opti.bounded(0, U, 1))  # control is limited
 
@@ -432,7 +432,7 @@ class Threadstests(casadiTestCase):
             opti.subject_to(X[:, k + 1] == x_next)  # close the gaps
 
         # ---- path constraints -----------
-        limit = lambda pos: 1 - ca.sin(2 * ca.pi * pos) / 2
+        limit = lambda pos: 1 - ca.sin(2 * numpy.pi * pos) / 2
         opti.subject_to(speed <= limit(pos))  # track speed limit
         opti.subject_to(opti.bounded(0, U, 1))  # control is limited
 
