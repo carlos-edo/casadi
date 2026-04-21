@@ -107,6 +107,14 @@ else()
                  "For typed Python bindings, build with the casadi-patched SWIG "
                  "fork (see ~/programs/swig or equivalent).")
 endif()
+
+# Emit the tiny stub-forwarder artifacts in the build dir at configure
+# time.  They're one-line files (forwarder + py.typed marker) and
+# embedding them here avoids needing to track generated-looking files
+# in source control.
+set(_stubs_gen_dir ${CMAKE_CURRENT_BINARY_DIR}/stubs)
+file(WRITE ${_stubs_gen_dir}/__init__.pyi "from .casadi import *\n")
+file(WRITE ${_stubs_gen_dir}/py.typed     "partial\n")
 if(WITH_PYTHON_GIL_RELEASE)
   set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-threads")
   set(CMAKE_SWIG_FLAGS ${CMAKE_SWIG_FLAGS} "-DCASADI_WITH_PYTHON_GIL_RELEASE")
@@ -145,8 +153,8 @@ if(SWIG_EXPORT)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
        DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra)
   if(_emit_stubs)
-    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/stubs/__init__.pyi
-              ${CMAKE_CURRENT_SOURCE_DIR}/stubs/py.typed
+    file(COPY ${_stubs_gen_dir}/__init__.pyi
+              ${_stubs_gen_dir}/py.typed
          DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/target${PYTHONFLAG}/extra)
   endif()
 endif()
@@ -265,8 +273,8 @@ endif()
 # shipping the generated casadi.pyi).  Python 2 never gets stubs.
 if(_emit_stubs)
   install(FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/stubs/__init__.pyi
-    ${CMAKE_CURRENT_SOURCE_DIR}/stubs/py.typed
+    ${_stubs_gen_dir}/__init__.pyi
+    ${_stubs_gen_dir}/py.typed
     DESTINATION "${PYTHON_PREFIX}/casadi"
     COMPONENT install_python
   )
