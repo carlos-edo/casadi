@@ -26,7 +26,10 @@ import casadi
 import numpy
 import numpy as np
 from numpy import random, array
-from typing import Any, Optional, Union  # referenced in type-comments below
+try:
+    from typing import Any, Optional, Union  # referenced in type-comments below
+except ImportError:
+    pass  # Py2: type comments are ignored at runtime
 import unittest
 import sys
 from math import isnan, isinf

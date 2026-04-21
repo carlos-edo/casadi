@@ -22,7 +22,10 @@
 #
 #
 import contextlib
-from typing import Iterator, List  # referenced in type-comments below
+try:
+    from typing import Iterator, List  # referenced in type-comments below
+except ImportError:
+    pass  # Py2: type comments are ignored at runtime
 
 @contextlib.contextmanager
 def nice_stdout():
