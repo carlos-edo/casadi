@@ -26,6 +26,8 @@
 from .graph import *
 from .bounds import *
 import os
+import casadi
+from casadi import CasadiMeta
 
 import sys
 if sys.version_info >= (3,0):
