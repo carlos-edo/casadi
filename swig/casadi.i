@@ -2467,18 +2467,41 @@ class _SupportsMX(Protocol):
 
 %stub_alias_in(Slice, Slice | int | slice)
 
-/* Recursive option value -- matches what to_ptr<GenericType>() accepts. */
+/* Input: precise recursive union -- matches what to_ptr<GenericType>()
+ * accepts, guides users constructing options dicts like
+ * `{"ipopt": {"tol": 1e-6, ...}, "print_time": True}`.
+ *
+ * Output: `Any`, deliberately.  Reasons:
+ * (1) On return paths (`stats()`, `info()`, etc.) users compare against
+ *     plain scalars (`stats["nsteps"] < 2500`).  A recursive union
+ *     would disallow operators because not all members support them.
+ * (2) pyright's cross-module resolution of our recursive alias is
+ *     typeshed/target-dependent: on Py3.11 it silently falls back to
+ *     `Unknown` (hiding the real errors), on Py3.8 it resolves and
+ *     flags them.  `Any` is stable across all targets.
+ * (3) Users inspect stats output freely; precise typing buys nothing. */
 %stub_alias_in(GenericType, bool | int | float | str | "Function" | Sequence["_GenericType"] | %arg(Mapping[str, "_GenericType"]))
-%stub_alias_out_key(GenericType, _GenericType)
+%stub_alias_out_key(GenericType, Any)
 
 /* __getitem__/__setitem__ axis index.  MX additionally accepts MX
  * indices, added via a narrower %extend overload on MX itself. */
 %stub_alias_in(MIndex, int | slice | Sequence[bool | int] | NDArray[Any] | Sparsity | DM)
 
-/* CasadiMatrix operator overloads.  Returns Self so DM/SX/MX keep
- * their own type; accepts scalars and any matrix (runtime promotes). */
+/* CasadiMatrix operator overloads.  Emitted on GenericExpressionCommon,
+ * which DM/SX/MX all inherit -- per-class overloads narrow the `other`
+ * argument to what each class actually accepts at runtime.
+ *
+ *   DM.__add__(other: _DM) -> DM
+ *   SX.__add__(other: _SX) -> SX        (_SX = SX | _SupportsSX | _DM)
+ *   MX.__add__(other: _MX) -> MX        (_MX = MX | _SupportsMX | _DM)
+ *
+ * Crucially, MX + SX is NOT allowed: SX isn't in _MX, and MX isn't in
+ * _SX.  Both `__add__` on MX and `__radd__` on SX fail to match,
+ * mirroring the runtime behaviour. */
 %define %stub_CasadiMatrix_binop(NAME)
-%stub_method(NAME, Self, other: bool | int | float | DM | SX | MX | Self | Sequence[bool | int | float] | Sequence[Sequence[bool | int | float]] | NDArray[Any])
+%stub_overload_method_selftyped(NAME, DM, DM, other: _DM)
+%stub_overload_method_selftyped(NAME, SX, SX, other: _SX)
+%stub_overload_method_selftyped(NAME, MX, MX, other: _MX)
 %enddef
 
 %define %stub_CasadiMatrix_unop(NAME)
@@ -2486,7 +2509,9 @@ class _SupportsMX(Protocol):
 %enddef
 
 %define %stub_CasadiMatrix_cmp(NAME)
-%stub_method(NAME, Self, other: bool | int | float | DM | SX | MX | Self)
+%stub_overload_method_selftyped(NAME, DM, DM, other: _DM)
+%stub_overload_method_selftyped(NAME, SX, SX, other: _SX)
+%stub_overload_method_selftyped(NAME, MX, MX, other: _MX)
 %enddef
 
 #else

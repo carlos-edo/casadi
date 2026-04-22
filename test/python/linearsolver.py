@@ -29,10 +29,14 @@ import warnings
 from types import *
 from helpers import *
 import random
+try:
+    from typing import Callable  # referenced in type-comments below
+except ImportError:
+    pass  # Py2: type comments are ignored at runtime
 
 warnings.filterwarnings("ignore",category=DeprecationWarning)
 
-lsolvers = []
+lsolvers = []  # type: list[tuple[str, dict, set]]
 try:
   load_linsol("csparse")
   lsolvers.append(("csparse",{},set()))
@@ -95,13 +99,16 @@ except:
   pass
 
 
-nsolvers = []
-
 def nullspacewrapper(name, sp, options):
+  # type: (str, Sparsity, dict) -> Function
   a = SX.sym("a",sp)
   f = Function(name, [a],[nullspace(a)],options)
   return f
 
+# Solver-factory entries: (constructor, options-template, feature-flags).
+# The first slot is a Callable so `Solver(...)` downstream is typed as
+# returning Function, not Unknown.
+nsolvers = []  # type: list[tuple[Callable[[str, Sparsity, dict], Function], dict, set]]
 nsolvers.append((nullspacewrapper,{},set()))
 
 print("linear solvers", lsolvers)

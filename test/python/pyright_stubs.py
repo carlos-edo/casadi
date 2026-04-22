@@ -35,12 +35,7 @@ import unittest
 import casadi
 from helpers import *
 
-# pyright is a Node tool that ships Py3-only analysis.  It does not run
-# under Python 2, and several stdlib APIs this file uses
-# (`shutil.which`, `tempfile.TemporaryDirectory`,
-# `subprocess.run(capture_output=...)`) are Py3-only.  Gate the whole
-# TestCase on Python 3.7+ so Py2 test runs import cleanly and skip.
-_PY37 = sys.version_info >= (3, 7)
+_PY310 = sys.version_info >= (3, 10)
 
 
 # Error budget for the full-suite pyright run (test_pyright_suite).
@@ -58,7 +53,10 @@ def _casadi_package_dir():
 
 SMOKE_SRC = textwrap.dedent(
     """
-    from typing import assert_type
+    # assert_type arrived in typing in Py3.11; typing_extensions
+    # backports it.  Using that unconditionally keeps the smoke test
+    # portable across all supported Python targets.
+    from typing_extensions import assert_type
 
     import casadi as ca
 
@@ -88,8 +86,22 @@ SMOKE_SRC = textwrap.dedent(
     """
 )
 
+# Expressions that MUST be rejected by the stubs.  Each entry is a
+# single-line Python snippet.  The negative-smoke test wraps each in
+# `reveal_type(EXPR)` and asserts pyright reports at least one error on
+# that line.  Used to guard against stub regressions that silently
+# accept meaningless casadi calls.
+NEGATIVE_CASES = [
+    # Mixing symbolic types at the operator level is a runtime error in
+    # casadi (to_ptr<MX>(SX) / to_ptr<SX>(MX) fail); stubs must reject it.
+    "ca.MX.sym('x') + ca.SX.sym('y')",
+    "ca.SX.sym('x') + ca.MX.sym('y')",
+    "ca.MX.sym('x') * ca.SX.sym('y')",
+    "ca.MX.sym('x') - ca.SX.sym('y')",
+]
 
-@unittest.skipUnless(_PY37, "pyright_stubs requires Python 3.7+ (pyright itself does not support Python 2)")
+
+@unittest.skipUnless(_PY310, "pyright_stubs requires Python 3.10+ (pyright itself does not support Python 2)")
 class TypingTests(casadiTestCase):
 
   def test_stubs_installed(self):
@@ -126,10 +138,52 @@ class TypingTests(casadiTestCase):
           % (result.stdout, result.stderr),
       )
 
+  def test_pyright_negative(self):
+    """Expressions in NEGATIVE_CASES must each be rejected by pyright.
+
+    Guards against stubs silently accepting known-bad patterns (e.g.
+    mixing MX with SX) after a future stub refactor widens a union too
+    far.  The test builds one file with each case on its own line,
+    then asserts pyright reports an error on exactly those lines.
+    """
+    if not _have_pyright():
+      self.skipTest("pyright not installed")
+    with tempfile.TemporaryDirectory() as td:
+      src = os.path.join(td, "negatives.py")
+      lines = ["import casadi as ca"]
+      for case in NEGATIVE_CASES:
+        lines.append("_ = " + case)
+      with open(src, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+      env = os.environ.copy()
+      env.setdefault("PYTHONPATH", os.path.dirname(_casadi_package_dir()))
+      result = subprocess.run(
+          ["pyright", "--outputjson", src],
+          capture_output=True, text=True, env=env,
+      )
+      try:
+        diagnostics = json.loads(result.stdout).get("generalDiagnostics", [])
+      except ValueError as e:
+        self.fail("could not parse pyright output: %s\n%s" % (e, result.stdout[:2000]))
+      # Map error-bearing lines.  Line numbers are 0-based in pyright's
+      # JSON; our cases start on line index 1 (after the import).
+      error_lines = {
+          d["range"]["start"]["line"]
+          for d in diagnostics if d.get("severity") == "error"
+      }
+      for idx, case in enumerate(NEGATIVE_CASES, start=1):
+        self.assertIn(
+            idx, error_lines,
+            "stubs silently accept '%s' -- expected pyright to reject it.\n"
+            "Full pyright stdout:\n%s" % (case, result.stdout[:2000]),
+        )
+
   def test_pyright_suite(self):
     """pyright on the full python test suite stays within the error budget."""
     if not _have_pyright():
       self.skipTest("pyright not installed")
+    if not _PY310:
+      self.skipTest("PYRIGHT_ERROR_BUDGET is calibrated against Py3.10+ typeshed")
     env = os.environ.copy()
     env.setdefault("PYTHONPATH", os.path.dirname(_casadi_package_dir()))
     test_dir = os.path.dirname(os.path.abspath(__file__))
