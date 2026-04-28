@@ -1911,6 +1911,11 @@ namespace std {
     GUESTOBJECT* from_ptr(const SX *a) {
       return SWIG_NewPointerObj(new SX(*a), $descriptor(casadi::Matrix<casadi::SXElem> *), SWIG_POINTER_OWN);
     }
+    // Move-aware overload for SWIG return-by-value typemap. The return-typemap
+    // always passes the moribund local result, so std::move is safe.
+    GUESTOBJECT* from_ref(SX&& m) {
+      return SWIG_NewPointerObj(new SX(std::move(m)), $descriptor(casadi::Matrix<casadi::SXElem> *), SWIG_POINTER_OWN);
+    }
   } // namespace casadi
  }
 
@@ -2071,6 +2076,10 @@ namespace std {
     GUESTOBJECT* from_ptr(const DM *a) {
       return SWIG_NewPointerObj(new DM(*a), $descriptor(casadi::Matrix<double>*), SWIG_POINTER_OWN);
     }
+    // Move-aware overload for SWIG return-by-value typemap.
+    GUESTOBJECT* from_ref(DM&& m) {
+      return SWIG_NewPointerObj(new DM(std::move(m)), $descriptor(casadi::Matrix<double>*), SWIG_POINTER_OWN);
+    }
   } // namespace casadi
 }
 
@@ -2192,7 +2201,12 @@ namespace std {
     }
     GUESTOBJECT* from_ptr(const IM *a) {
       DM tmp(*a);
-      return from_ref(tmp);
+      return from_ref(std::move(tmp));
+    }
+    // Move-aware overload for SWIG return-by-value typemap.
+    GUESTOBJECT* from_ref(IM&& m) {
+      DM tmp(std::move(m));
+      return from_ref(std::move(tmp));
     }
 
   } // namespace casadi
@@ -2249,9 +2263,13 @@ namespace std {
  // the user's perspective even though they're `in` typemaps in SWIG).
 %define %casadi_output_typemaps(xName, xStubIn, xStubOut, xType...)
 
- // Return-by-value
+ // Return-by-value. $1 is the wrapper-local result (always a moribund local
+ // in the SWIG-generated _wrap_* functions), so moving from it is safe.
+ // For DM/SX/IM there are from_ref(M&&) overloads that move-construct the
+ // Python-owned object; for other types the templated from_ref(const M&) is
+ // selected and behaves as before.
 %typemap(out, doc=xName, pystub_out=xStubOut, noblock=1, fragment="casadi_all") xType, const xType {
-  if(!($result = casadi::from_ref($1))) SWIG_exception_fail(SWIG_TypeError,"Failed to convert output to type '" xName "'.");
+  if(!($result = casadi::from_ref(std::move($1)))) SWIG_exception_fail(SWIG_TypeError,"Failed to convert output to type '" xName "'.");
 }
 
 // Return a const-ref behaves like return-by-value

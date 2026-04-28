@@ -1216,7 +1216,7 @@ namespace casadi {
     static inline void fun(unsigned char op, const casadi_int* x, const casadi_int& y,
         casadi_int* f, casadi_int n) {
       for (casadi_int i=0; i<n; ++i) {
-        double ff;
+        double ff(0);
         casadi_math<double>::fun(op, static_cast<double>(*x++), static_cast<double>(y), ff);
         *f++ = static_cast<casadi_int>(ff);
       }
@@ -1225,7 +1225,7 @@ namespace casadi {
     static inline void fun(unsigned char op, const casadi_int& x, const casadi_int* y,
         casadi_int* f, casadi_int n) {
       for (casadi_int i=0; i<n; ++i) {
-        double ff;
+        double ff(0);
         casadi_math<double>::fun(op, static_cast<double>(x), static_cast<double>(*y++), ff);
         *f++ = static_cast<casadi_int>(ff);
       }

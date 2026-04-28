@@ -591,6 +591,11 @@ namespace casadi {
   }
 
   template<typename Scalar>
+  Matrix<Scalar>::Matrix(Matrix<Scalar>&& m) noexcept
+    : sparsity_(std::move(m.sparsity_)), nonzeros_(std::move(m.nonzeros_)) {
+  }
+
+  template<typename Scalar>
   Matrix<Scalar>::Matrix(const std::vector<Scalar>& x) :
       sparsity_(Sparsity::dense(x.size(), 1)), nonzeros_(x) {
   }
@@ -599,6 +604,13 @@ namespace casadi {
   Matrix<Scalar>& Matrix<Scalar>::operator=(const Matrix<Scalar>& m) {
     sparsity_ = m.sparsity_;
     nonzeros_ = m.nonzeros_;
+    return *this;
+  }
+
+  template<typename Scalar>
+  Matrix<Scalar>& Matrix<Scalar>::operator=(Matrix<Scalar>&& m) noexcept {
+    sparsity_ = std::move(m.sparsity_);
+    nonzeros_ = std::move(m.nonzeros_);
     return *this;
   }
 

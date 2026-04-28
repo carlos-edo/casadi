@@ -109,8 +109,14 @@ namespace casadi {
     Matrix(const Matrix<Scalar>& m);
 
 #ifndef SWIG
+    /// Move constructor
+    Matrix(Matrix<Scalar>&& m) noexcept;
+
     /// Assignment (normal)
     Matrix<Scalar>& operator=(const Matrix<Scalar>& m);
+
+    /// Move assignment
+    Matrix<Scalar>& operator=(Matrix<Scalar>&& m) noexcept;
 #endif // SWIG
 
     /** \brief Create a sparse matrix with all structural zeros
