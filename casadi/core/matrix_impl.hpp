@@ -1027,14 +1027,8 @@ namespace casadi {
     // Return value
     Matrix<Scalar> ret = Matrix<Scalar>::zeros(x.sparsity());
 
-    // Nonzeros
-    std::vector<Scalar>& ret_data = ret.nonzeros();
-    const std::vector<Scalar>& x_data = x.nonzeros();
-
-    // Do the operation on all non-zero elements
-    for (casadi_int el=0; el<x.nnz(); ++el) {
-      casadi_math<Scalar>::fun(op, x_data[el], x_data[el], ret_data[el]);
-    }
+    // Vectorized op: switch dispatched once, tight loop inside
+    casadi_math<Scalar>::fun(op, x.ptr(), x.ptr(), ret.ptr(), x.nnz());
 
     // Check the value of the structural zero-entries, if there are any
     if (!x.is_dense() && !operation_checker<F0XChecker>(op)) {
@@ -1332,16 +1326,12 @@ namespace casadi {
     // Return value
     Matrix<Scalar> ret = Matrix<Scalar>::zeros(y.sparsity());
 
-    // Nonzeros
-    std::vector<Scalar>& ret_data = ret.nonzeros();
+    // Scalar of x
     const std::vector<Scalar>& x_data = x.nonzeros();
     const Scalar& x_val = x_data.empty() ? casadi_limits<Scalar>::zero : x->front();
-    const std::vector<Scalar>& y_data = y.nonzeros();
 
-    // Do the operation on all non-zero elements
-    for (casadi_int el=0; el<y.nnz(); ++el) {
-      casadi_math<Scalar>::fun(op, x_val, y_data[el], ret_data[el]);
-    }
+    // Vectorized op: switch dispatched once, tight loop inside
+    casadi_math<Scalar>::fun(op, x_val, y.ptr(), ret.ptr(), y.nnz());
 
     // Check the value of the structural zero-entries, if there are any
     if (!y.is_dense() && !operation_checker<FX0Checker>(op)) {
@@ -1367,16 +1357,12 @@ namespace casadi {
     // Return value
     Matrix<Scalar> ret = Matrix<Scalar>::zeros(x.sparsity());
 
-    // Nonzeros
-    std::vector<Scalar>& ret_data = ret.nonzeros();
-    const std::vector<Scalar>& x_data = x.nonzeros();
+    // Scalar of y
     const std::vector<Scalar>& y_data = y.nonzeros();
     const Scalar& y_val = y_data.empty() ? casadi_limits<Scalar>::zero : y->front();
 
-    // Do the operation on all non-zero elements
-    for (casadi_int el=0; el<x.nnz(); ++el) {
-      casadi_math<Scalar>::fun(op, x_data[el], y_val, ret_data[el]);
-    }
+    // Vectorized op: switch dispatched once, tight loop inside
+    casadi_math<Scalar>::fun(op, x.ptr(), y_val, ret.ptr(), x.nnz());
 
     // Check the value of the structural zero-entries, if there are any
     if (!x.is_dense() && !operation_checker<F0XChecker>(op)) {
@@ -2188,12 +2174,7 @@ namespace casadi {
 
   template<typename Scalar>
   Matrix<Scalar> Matrix<Scalar>::norm_inf(const Matrix<Scalar>& x) {
-    // Get largest element by absolute value
-    Matrix<Scalar> s = 0;
-    for (auto i=x.nonzeros().begin(); i!=x.nonzeros().end(); ++i) {
-      s = fmax(s, fabs(Matrix<Scalar>(*i)));
-    }
-    return s;
+    return casadi_norm_inf(x.nnz(), x.ptr());
   }
 
   template<typename Scalar>
