@@ -531,6 +531,32 @@ class NumpyArrayFunctionTests(casadiTestCase, _NumpyRefMixin):
             self._verify("atleast_1d:" + label, np.atleast_1d, x)
             self._verify("atleast_2d:" + label, np.atleast_2d, x)
 
+    def test_atleast_preserves_dm(self):
+        # NEP-18 convention (dask / jax / sparse / xarray): atleast_*d is
+        # a shape op, not a materialization op -- pass DM through.
+        # Densifying here would silently blow up large sparse DMs.
+        v = DM([1.0, 2.0, 3.0])
+        self.assertIsInstance(np.atleast_1d(v), DM)
+        self.assertIsInstance(np.atleast_2d(v), DM)
+
+    def test_to_numpy_densification_hook(self):
+        # matplotlib's cbook._unpack_to_numpy looks for to_numpy().
+        # plt.plot(DM) used to work pre-NEP-18 because _check_1d's
+        # np.atleast_1d(DM) silently densified; now to_numpy() is the
+        # explicit hook that keeps that working without making
+        # np.atleast_1d densify.
+        v = DM([1.0, 2.0, 3.0])
+        out = v.to_numpy()
+        self.assertIsInstance(out, np.ndarray)
+        self.assertEqual(out.shape, (3, 1))
+        # Smoke-test the matplotlib path that regressed.
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        plt.figure()
+        plt.plot([0, 1, 2], v, "--")
+        plt.close("all")
+
     # -------------------- failure modes ---------------------------- #
 
     def test_unsupported_returns_clear_error(self):
