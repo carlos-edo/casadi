@@ -863,5 +863,91 @@ class typemaptests(casadiTestCase):
     self.checkarray(_eval(np.all(SX([1, 1, 1]))), DM(1))
     self.checkarray(_eval(np.any(SX([0, 0, 1]))), DM(1))
 
+  def test_array_interface(self):
+    # Dense DM exposes a NumPy-compatible __array_interface__; sparse DM does not.
+    A = DM([1.0, 2.0, 3.0, 4.0, 5.0])
+    self.assertTrue(A.is_dense())
+    self.assertTrue(hasattr(A, '__array_interface__'))
+
+    ai = A.__array_interface__
+    self.assertEqual(ai['version'], 3)
+    self.assertEqual(ai['shape'], (5, 1))
+    self.assertEqual(ai['typestr'], '<f8')
+    self.assertTrue(isinstance(ai['data'], tuple) and len(ai['data']) == 2)
+    self.assertTrue(isinstance(ai['data'][0], int))
+    self.assertTrue(ai['data'][1])  # readonly flag
+    # Column-major strides for a dense column vector (CCS layout).
+    self.assertEqual(ai['strides'], (8, 5 * 8))
+
+    # np.asarray takes the __array_interface__ path: read-only view, matches .full().
+    arr = np.asarray(A)
+    self.assertEqual(arr.dtype, np.float64)
+    self.assertEqual(arr.shape, (5, 1))
+    self.assertFalse(arr.flags.writeable)
+    self.checkarray(arr, A.full())
+
+    # Mutation through the view must be rejected.
+    with self.assertRaises(ValueError):
+      arr[0, 0] = 999.0
+
+    # The view aliases DM storage: mutating the DM in place is reflected in arr.
+    A[0, 0] = 42.0
+    self.assertEqual(float(arr[0, 0]), 42.0)
+
+    # 2D dense DM: column-major strides match dense CCS layout.
+    B = DM(np.arange(12.0).reshape(3, 4))
+    self.assertTrue(B.is_dense())
+    aiB = B.__array_interface__
+    self.assertEqual(aiB['shape'], (3, 4))
+    self.assertEqual(aiB['strides'], (8, 3 * 8))
+    arrB = np.asarray(B)
+    self.assertEqual(arrB.shape, (3, 4))
+    self.assertFalse(arrB.flags.writeable)
+    self.checkarray(arrB, B.full())
+
+    # Sparse DM: __array_interface__ raises AttributeError so hasattr() is False
+    # and numpy falls back to __array__ (which densifies via .full()).
+    S = DM.eye(3)
+    self.assertFalse(S.is_dense())
+    self.assertFalse(hasattr(S, '__array_interface__'))
+    with self.assertRaises(AttributeError):
+      S.__array_interface__  # pyright: ignore[reportUnusedExpression]
+    arrS = np.asarray(S)
+    self.checkarray(arrS, np.eye(3))
+    # The fallback path returned a copy via .full(); that copy is writeable.
+    self.assertTrue(arrS.flags.writeable)
+
+  def test_array_copy_protocol(self):
+    # NumPy 2.x added a `copy` keyword to the __array__ protocol: copy=False means
+    # "must not copy".  For dense DM this routes to the zero-copy view; for sparse
+    # DM it must raise ValueError, as required by the spec.
+    if LooseVersion(np.__version__) < LooseVersion("2.0"):
+      return
+
+    A = DM([1.0, 2.0, 3.0])
+
+    # copy=False on dense DM: zero-copy, read-only, values match .full().
+    arr = np.asarray(A, copy=False)
+    self.assertFalse(arr.flags.writeable)
+    self.checkarray(arr, A.full())
+
+    # copy=False on sparse DM: ValueError.
+    S = DM.eye(3)
+    with self.assertRaises(ValueError):
+      np.asarray(S, copy=False)
+
+    # copy=True (default of np.array) still works on both and returns a writeable copy.
+    arrA = np.array(A)
+    self.assertTrue(arrA.flags.writeable)
+    self.checkarray(arrA, A.full())
+    arrS = np.array(S)
+    self.assertTrue(arrS.flags.writeable)
+    self.checkarray(arrS, np.eye(3))
+
+    # dtype conversion goes through __array__ (.full() then cast); independent of copy=.
+    arr_int = np.array(A, dtype=np.int32)
+    self.assertEqual(arr_int.dtype, np.int32)
+    self.checkarray(arr_int, np.array([[1], [2], [3]], dtype=np.int32))
+
 if __name__ == '__main__':
     unittest.main()

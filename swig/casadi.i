@@ -4349,6 +4349,69 @@ namespace casadi{
 
 %python_array_wrappers(999.0)
 
+  // Raw address of the underlying nonzeros buffer, exposed for the
+  // zero-copy numpy view path (see __array_interface__ below).  Returned
+  // as size_t so Python can stuff it directly into the array-interface
+  // dict.
+  //
+  // Lifetime: numpy sets arr.base = self on the consumer side, so the DM
+  // Python object is kept alive automatically while any view exists --
+  // callers don't have to manage that.  What's NOT protected is in-place
+  // sparsity-changing mutation of the same DM (resize, sparsity rebind,
+  // etc.) which can reallocate the underlying std::vector and invalidate
+  // the pointer.  Same-shape value writes do not reallocate.
+  size_t _data_addr() const { return reinterpret_cast<size_t>($self->ptr()); }
+
+// The following code has some trickery to fool numpy ufunc.
+// Normally, because of the presence of __array__, an ufunctor like nump.sqrt
+// will unleash its activity on the output of __array__
+// However, we wish DM to remain a DM
+// So when we receive a call from a functor, we return a dummy empty array
+// and return the real result during the postprocessing (__array_wrap__) of the functor.
+%pythoncode %{
+  def __array_custom__(self, dtype=None, copy=None, *args, **kwargs):
+    # NumPy 2.x __array__ protocol: copy=False means "must not copy".
+    # For dense DMs we route through __array_interface__ (the path
+    # numpy normally takes anyway) for a zero-copy read-only view; for
+    # sparse DMs we raise as required by the spec.
+    if copy is False:
+      if not self.is_dense():
+        raise ValueError(
+          "Cannot return a zero-copy numpy view of a sparse DM. "
+          "Call .full() or .sparse() explicitly, or pass copy=True.")
+      if dtype is not None and n.dtype(dtype) != n.float64:
+        raise ValueError(
+          "Cannot return a zero-copy view with dtype != float64.")
+      return n.asarray(self)
+    if dtype is not None and not isinstance(dtype, n.double):
+      return n.array(self.full(), dtype=dtype)
+    return self.full()
+%}
+
+%pythoncode %{
+  @property
+  def __array_interface__(self):
+    # NumPy / Numba / Torch / JAX zero-copy import path.  Only present
+    # for dense DMs: for sparse, raise AttributeError so that NumPy falls
+    # through to __array__ (which densifies via .full()).  Read-only by
+    # design -- mutating the DM through a numpy alias would bypass the
+    # casadi API contract; users who need that should call .full() and
+    # operate on the copy.
+    if not self.is_dense():
+      raise AttributeError(
+        "__array_interface__ is unavailable for sparse DM; use .full() "
+        "or .sparse().")
+    nrow = self.size1()
+    ncol = self.size2()
+    return {
+      "version": 3,
+      "shape": (nrow, ncol),
+      "typestr": "<f8",
+      "data": (self._data_addr(), True),  # readonly
+      "strides": (8, nrow * 8),  # column-major; matches dense CCS layout
+    }
+%}
+
 %pythoncode %{
   def tocsc(self):
     import numpy as np
