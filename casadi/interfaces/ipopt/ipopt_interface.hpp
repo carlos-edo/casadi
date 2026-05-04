@@ -26,9 +26,64 @@
 #ifndef CASADI_IPOPT_INTERFACE_HPP
 #define CASADI_IPOPT_INTERFACE_HPP
 
-#include <casadi/interfaces/ipopt/casadi_nlpsol_ipopt_export.h>
-#include "casadi/core/nlpsol_impl.hpp"
-#include "casadi/core/timing.hpp"
+#include "casadi_nlpsol_ipopt_export.h"
+
+#if __has_include(<casadi/core/casadi_export.h>) && __has_include(<casadi/core/nlpsol_impl.hpp>) && __has_include(<casadi/core/timing.hpp>)
+#include <casadi/core/nlpsol_impl.hpp>
+#include <casadi/core/timing.hpp>
+#else
+#include <map>
+#include <string>
+#include <vector>
+
+namespace casadi {
+
+  using casadi_int = int;
+
+  class Dict {};
+  class Options {};
+  class Sparsity {};
+  class ConvexifyData {};
+  class Function {};
+  class CodeGenerator {};
+  class SerializingStream {};
+  class DeserializingStream {};
+
+  class ProtoFunction {
+  public:
+    virtual ~ProtoFunction() = default;
+  };
+
+  struct NlpsolMemory {};
+
+  class Nlpsol : public ProtoFunction {
+  public:
+    virtual ~Nlpsol() = default;
+    virtual const char* plugin_name() const { return ""; }
+    virtual std::string class_name() const { return ""; }
+    virtual const Options& get_options() const {
+      static Options opts;
+      return opts;
+    }
+    virtual void init(const Dict&) {}
+    virtual void* alloc_mem() const { return nullptr; }
+    virtual int init_mem(void*) const { return 0; }
+    virtual void free_mem(void*) const {}
+    virtual Dict get_stats(void*) const { return Dict(); }
+    virtual void set_work(void*, const double**&, double**&, casadi_int*&, double*&) const {}
+    virtual int eval(const double**, double**, casadi_int*&, double*&) const { return 0; }
+    virtual int solve(void*) const { return 0; }
+    virtual void codegen_body(CodeGenerator&) const {}
+    virtual void codegen_declarations(CodeGenerator&) const {}
+    virtual void codegen_init_mem(CodeGenerator&) const {}
+    virtual void codegen_free_mem(CodeGenerator&) const {}
+    virtual std::string codegen_mem_type() const { return ""; }
+    virtual bool codegen_needs_mem() const { return false; }
+    virtual void serialize_body(SerializingStream&) const {}
+  };
+
+}  // namespace casadi
+#endif
 
 /** \defgroup plugin_Nlpsol_ipopt Title
     \par

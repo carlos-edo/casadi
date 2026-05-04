@@ -15,6 +15,10 @@ if(WITH_IPOPT)
   add_subdirectory(ipopt)
 endif()
 
+if(WITH_SIPOPT)
+  add_subdirectory(sipopt)
+endif()
+
 if(WITH_MADNLP)
   add_subdirectory(madnlp)
 endif()

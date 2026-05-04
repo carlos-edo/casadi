@@ -186,6 +186,7 @@ set(WITH_LAPACK_DEF OFF)
 set(WITH_QPOASES_DEF OFF)
 set(WITH_BLOCKSQP_DEF OFF)
 set(WITH_IPOPT_DEF OFF)
+set(WITH_SIPOPT_DEF OFF)
 set(WITH_SUPERSCS_DEF OFF)
 
 set(DEPENDENT_LIBRARIES)
@@ -809,6 +810,11 @@ option(WITH_IPOPT "Compile the interface to IPOPT" ${WITH_IPOPT_DEF})
 set(BUILD_IPOPT_GIT_REPO "https://github.com/jgillis/Ipopt-1.git" CACHE STRING "Git repo used together with BUILD_IPOPT_VERSION")
 set(BUILD_IPOPT_GIT_SHALLOW ON CACHE BOOL "Use shallow clone for IPOPT")
 set(BUILD_IPOPT_VERSION "3.14.19.mod" CACHE STRING "Tag/branch/hash to be used for BUILD_IPOPT_GIT_REPO")
+
+# sIPOPT: Parametric sensitivity extension for IPOPT (contrib/sIPOPT, Pirnay et al.)
+# QuantKenobi Camino 1 reformulado: requires custom IPOPT build with sub-target sipopt
+# (sipopt.lib alongside ipopt.lib, headers Sens*.hpp under <prefix>/include/coin-or/).
+option(WITH_SIPOPT "Compile the sIPOPT interface (parametric sensitivity, requires WITH_IPOPT and a sipopt.lib)" ${WITH_SIPOPT_DEF})
 option(WITH_BUILD_IPOPT "Build IPOPT (BUILD_IPOPT_VERSION=${BUILD_IPOPT_VERSION}) from downloaded source (BUILD_IPOPT_GIT_REPO=${BUILD_IPOPT_GIT_REPO})." OFF)
 set(BUILD_IPOPT_DEPENDENCIES MUMPS)
 
@@ -1730,6 +1736,13 @@ if(WITH_IPOPT)
   endif()
 endif()
 add_feature_info(ipopt-interface WITH_IPOPT "Interface to the NLP solver Ipopt.")
+
+if(WITH_SIPOPT)
+  if(NOT WITH_IPOPT)
+    message(FATAL_ERROR "WITH_SIPOPT=ON requires WITH_IPOPT=ON.")
+  endif()
+endif()
+add_feature_info(sipopt-interface WITH_SIPOPT "Interface to sIPOPT (parametric sensitivity extension of Ipopt).")
 
 if(WITH_BONMIN)
   if(WITH_BUILD_BONMIN)
